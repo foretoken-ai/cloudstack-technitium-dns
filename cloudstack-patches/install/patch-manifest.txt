@@ -1,0 +1,163 @@
+# Patch manifest — CloudStack 4.23.0.0 package-owned classes
+#
+# Machine-readable. Parsed by apply-package-patches.sh; one block per JAR entry.
+# Baseline hashes were measured on 2026-11-01 against the pristine backup
+# /var/backups/cloudstack/20261101T080216Z/cloudstack-4.23.0.0.jar.orig. Patched hashes must be
+# regenerated whenever source changes; REBUILD_REQUIRED is an intentional fail-closed value.
+#
+# Patch 6 is explicitly approved under Option A: it exposes normal root-admin updateDnsServer
+# management for plaintext, non-secret provider-specific DNS-server details. It does not make
+# details tenant-readable, credential-bearing, or an authority-escalation channel; see
+# ../../PACKAGE-PATCH-REGISTER.md for the source evidence and required regression gates.
+#
+# Source paths are relative to the cloudstack-patches directory (the directory containing this manifest).
+# From repository root, resolve them as latest/cloudstack-patches/<patch.N.source>.
+# JAR entries remain repository-independent paths inside the target archive.
+#
+# A mismatch in "original_sha256" means the JAR is not the baseline this manifest was built
+# for. The installer MUST refuse, not warn and continue.
+
+cloudstack.version      = 4.23.0.0
+cloudstack.source_tag   = 4.23.0.0
+java.target             = 11
+jar.entry_count         = 203482
+manifest.written        = 2026-11-03
+
+# ---------------------------------------------------------------- 1. provider type enum
+patch.1.name            = DnsProviderType
+patch.1.entry           = org/apache/cloudstack/dns/DnsProviderType.class
+patch.1.source          = src/org/apache/cloudstack/dns/DnsProviderType.java
+patch.1.original_sha256 = 4a45b7304471acdc5a36149f59620077549475b5ee1be2b250294cd22220d52d
+patch.1.patched_sha256  = 27aa4224f777489f7cd6e61b0c6aba54b425515687cdba4c40b1678a42f9da9d
+patch.1.probe           = strings | grep -c Technitium == 1 ; PowerDNS still ordinal 0
+patch.1.reason          = the provider cannot register unless the enum names it
+
+# ---------------------------------------------------------------- 2. manager: Isolated gate
+patch.2.name            = DnsProviderManagerImpl
+patch.2.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl.class
+patch.2.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.2.original_sha256 = d25d45a3e7b79efe957cd48466bfacba1adfbf3dbf4b65a2b8eae1dc255673ca
+patch.2.patched_sha256  = e9447712a305341ace0a109b3ec72748ad0f094e9341cf7bb2edfd525efd9afc
+patch.2.previous_patched_sha256 = 97935d4e9fbaf34f773abddb8802ea948db6724ee21122aceb595d205006cfc3,3cf2011cb35fa3c0ef1838cb05cc095aa5ffb95f3983d901e9daab3b81ce7783,a63f8fe972603593a9c19718df915d8ff32ec8d3f2b6b299639bfba014b73f11,47cb32db66c73d7934e87cd8d59c3394a706591294694d4a1425f73932772004,b353ca794ee05b71a29fc058cbfbc3a6de3155d604a35ff1aa95f8fe33711f16,d502dcd26efebb883b58367199eb20f3873567b2d8d03bc5d9b01ff1e70ecccc,e30b606f05de17c7d9413e85ad45907942dd033a886aa0c546c1e59d99630f57,7e291911ebd0a8b93b73265aa138722878d601fc124b67eb612e2f36fdd2bdc5,98f148d5c7ce198ba34bda10b37881422c3b5249baa7b79d202857a570fe2c5a,71b42df05889475793fa97e97d8fcb37ae14ffc0de3731e1a094cd0ffee0c151,0d15b03247326b4ba9aa1cfadd37ff947a629681855117ea46c2132a508d57fc,060db5f2b566f14d943f5dbca2f24d1c68c5e32fe5015f7049150729c3f7bf6c
+patch.2.probe           = javap -c | grep -c GuestType.Isolated == 1 (upstream: 0)
+patch.2.reason          = Isolated association policy, post-commit DNS lifecycle, exact-value lifecycle deletes, and the root-only detail merge/persist/read-back path used by patch 6
+patch.2.caution         = outer manager plus patches 7-16 are an atomic compiler-output set; inline constants do NOT compile across a CloudStack version change
+
+# ---------------------------------------------------------------- 3. list command default
+patch.3.name            = ListDnsServersCmd
+patch.3.entry           = org/apache/cloudstack/api/command/user/dns/ListDnsServersCmd.class
+patch.3.source          = src/org/apache/cloudstack/api/command/user/dns/ListDnsServersCmd.java
+patch.3.original_sha256 = d2c91bb366a4794df9f09337eb74796524b25aefaebc1789ba70b0b85a8b728d
+patch.3.patched_sha256  = f1270134061208a2f7cd801aecc658f305fb3108a5cd5c7b64ddcae64b0809bb
+patch.3.probe           = javap -c | grep -c DnsProviderType.PowerDNS == 0
+patch.3.reason          = an absent filter defaults to PowerDNS, hiding every Technitium row
+
+# ---------------------------------------------------------------- 4. zone interface (v2)
+patch.4.name            = DnsZone
+patch.4.entry           = org/apache/cloudstack/dns/DnsZone.class
+patch.4.source          = src/org/apache/cloudstack/dns/DnsZone.java
+patch.4.original_sha256 = c8b28c3fdd2b03c3029205cb32f17c5adf95c506455d42c8c224b33c68b6e749
+patch.4.patched_sha256  = 1795be8493b55aa580fe2cf5219620074814a9e8d3ef0f98c84f1f8a230852fa
+patch.4.previous_patched_sha256 = 1e963c7070b1a02632b76d638af7748d880712c57bb4bb3e9321b21702a2a6b9
+patch.4.probe           = javap | grep -c getExternalReference == 1 ; no other method changed
+patch.4.reason          = the provider writes the ownership reference but cannot read it back
+patch.4.caution         = INTERFACE change: the getter is a default returning null so third-party DnsZone implementations still compile; DnsZoneVO overrides it with the persisted value
+
+# ---------------------------------------------------------------- 5. zone VO (v2)
+patch.5.name            = DnsZoneVO
+patch.5.entry           = org/apache/cloudstack/dns/vo/DnsZoneVO.class
+patch.5.source          = src/org/apache/cloudstack/dns/vo/DnsZoneVO.java
+patch.5.original_sha256 = 4ffca83daa8e06532d9672ae69d60291c1f153f4efb081739405332994ea1680
+patch.5.patched_sha256  = 52fc69f51c1e2c00423b59a86e58f0c3c9b00d4f93c791dd4b30ab0b6733e65f
+patch.5.previous_patched_sha256 = 0bf03c19f15a7a2ff38ff8475ccb0e4f613a07a5891b3aeea496b7db4c77a2be
+patch.5.probe           = javap | grep -c getExternalReference == 1
+patch.5.reason          = supplies the persisted value to provider calls
+patch.5.caution         = the field and setter already existed; only the getter is new
+
+# ---------------------------------------------------------------- 6. approved update command carries non-secret details
+patch.6.name            = UpdateDnsServerCmd
+patch.6.entry           = org/apache/cloudstack/api/command/user/dns/UpdateDnsServerCmd.class
+patch.6.source          = src/org/apache/cloudstack/api/command/user/dns/UpdateDnsServerCmd.java
+patch.6.original_sha256 = 874c73f2da47387faf6eaddb42122611ed6e8b9e94bf23d1cb7eec35692c563b
+patch.6.patched_sha256  = 246ab75ac0634459ba49abe73fead2c988b7b2433c46d4ddfa27babe02441a14
+patch.6.previous_patched_sha256 = c7cdec811ad0241ee2db4091153e47bf7ad25aaae9f4d9e03f3ee1eeb0c6dea6
+patch.6.probe           = javap | grep -c getDetails == 1
+patch.6.reason          = OPTION A APPROVED: expose the existing root-only manager detail merge/persist/read-back path through normal updateDnsServer management
+patch.6.authorization   = command ACL/entity owner remain; manager requires root admin and checkAccess before any save
+patch.6.data_class      = plaintext non-secret controls only; never tokens, private keys, passwords, HMAC ownership keys, or session credentials
+patch.6.response        = DnsServerResponse returns neither detail values nor dnsApiKey
+patch.6.caution         = SIXTH package-owned patch; adds only UpdateDnsServerCmd.class. The invoked manager outer/inner entries are patches 2 and 7-16 and must be rebuilt atomically per target version.
+
+# ---------------------------------------------------------------- 7-16. manager inner classes
+# They are the runtime companion entries for patch 2, not extra logical feature patches.
+# Lifecycle callbacks compile into separate class entries. They must move atomically with the
+# outer manager class; leaving an old callback beside a new outer class is an unreviewed mixed build.
+patch.7.name             = DnsProviderManagerImpl$1
+patch.7.entry            = org/apache/cloudstack/dns/DnsProviderManagerImpl$1.class
+patch.7.source           = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.7.original_sha256  = 173aa151dbf85b7d26c4936624ef7ec84e6937c16b66563f89e5e1b5c884dbb2
+patch.7.previous_patched_sha256 = 7e2f92e9199d80867a33e22261364db907312110bbdd5433fbd43d2790d5f4bd,12241c998d137604714338d9d2931d710c11b5ef896f7a70f75cba1dde9fef82,5cea85273f30262c1b6f5e0499b483ca696b60be7603ee4ae9d80349b75ad0da,e057683f00851d2271a42d93edf58c2c42f7c1d2cb1336c8e19e7aca6e841666,6ac91e2e72ec2e894281e5ba1a09324a2f87d9129a777d33a7721238841357a5,0c41b8834cb7540a51f6eae5eaf27805b48dc16b5b30b516b09ebd9307cdd2f9,dc3366a9177eef77273ffb3299bd48010c1fcee07c28c8028ff555bec0a3bfd0,8782dcbe2c8c32065fae6f6be886bedc721e0a34ba505ecb6658df157f45e063,3fc3a0e0d9b7c83ea7962f73c01e6e2dad3bf02894cadb1a440f008f4c60e8d5
+patch.7.patched_sha256   = 4b078ca633876e0477ebcb225308955a5aeaa346c1e29a76a8f549be67e94e1c
+
+patch.8.name             = DnsProviderManagerImpl$2
+patch.8.entry            = org/apache/cloudstack/dns/DnsProviderManagerImpl$2.class
+patch.8.source           = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.8.original_sha256  = 1f5b033c86b092defb7ffab0db6bd83028edc046aed2c587096d3d777ce93ddf
+patch.8.previous_patched_sha256 = 95a61a786409daa5e09b1a4299836a8078827209c606d4c5670f99c5a83b7c0d,43a670e648d29e6bcc435d8b070740bb8b0d0442d73420742ef72b8c107099a3,9caf438054f1483e5e3751382a106a8144a8524a0e36aa6f82cddc4e02f90e2b,8016f86bdd4b091f8e7eb84b9232434b6aee1c36d0b9930cd964921a41115fbd,ce6642c885390223075179e1fdc1af33d918afd42076d68c04d6cc5184b1dcf3,9a283e4b890e99778c63a37c8594aed8bd95b710cd28ada900a97b7925f48fdd,95c2ca6373388c8502420148c42e5834292d24e4637abd4cf04b6a85e6b254f3,5d97966f8ddd1fbff9d6598c1e411ce04ebc589374d9ee1302156d0dbc5a540a,e9a5bd9f391515a640dd0b2fe25981cafbe1266ca678574cba071bcec360511f
+patch.8.patched_sha256   = e2274ffa10c34ea958890a1af65eab89bd492869ce57cb8a2710512b375ca14a
+
+patch.9.name             = DnsProviderManagerImpl$3
+patch.9.entry            = org/apache/cloudstack/dns/DnsProviderManagerImpl$3.class
+patch.9.source           = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.9.original_sha256  = 21fd1d69568471764cbdd28b9c446afcaba8ef60e2512684fd4269b22108f5c1
+patch.9.previous_patched_sha256 = 3a4113c691f15b071c41c80a5c90c83de9258a00d2f587dfa1ce16e6ddd14606,b476065a43a33a88f4c55d673210eeb451933d8c676dca5d55e135425792e662,46a0eda41fe040a54c05c3e348a7a4906444e2a7e4328b70889862bba8462180,b918ead942f28bdb502f4c204aa1631f18bd4afc1d9310294c0a3fbb3fc438f8,0b345a545d89d1b5d8eb6c04be2cb83eb207554a8b5d7bb0afa573db0498660e,6734dc9c97760985eed54546ad1ed89a1bbaabce4a5b089070652526ac0f10d3,5c0674d9869a4de77ed7458e272da8f2ab6367b21b2c737a1fd9614b4a552aef,94e6d3917f53c96131b7442b595524ec915921f0bf7c81d153514589a9dc29ed,bb9186843de4a70002dc6f099509a0304b47b37a012429b0d9bb8154532aadd6
+patch.9.patched_sha256   = 7cb580537a3ef5d1706789ff7d6f6241e1d582fae46aec13eda1eba7f02c3e67
+
+patch.10.name            = DnsProviderManagerImpl$4
+patch.10.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$4.class
+patch.10.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.10.original_sha256 = 3f464b0bcd8b2e2f194f1dd29e2479fd6f4d0fb0298a45fa62dd9aad823002df
+patch.10.previous_patched_sha256 = 31a2fef0779f35c5f5be0053a64b2309f4ed63b862d4fc38141a3156d92c2a96,bab226e87fa7f4269aea5c3d4387b15926c24157cd0590166860b978488a983a,9e597185daf6b436eb9cea5ee21f144af354bcfaa5e0153bc5be6f9b6d67e470,cd4e6df94cf05b7318a89d235e1a1005455f63f50d756d10ba58993b911be3cc,33be97dd53224e111de53eef84d1610d9b6c014f66ba73126e1ecca598f99205,4a6b15839735f746c5b412e0b686dbb7ddb81bb52e52f8b0afda52df2f29596e,82c3e26df6b9b9e013f9d772d6c0ca0d4117383d433725168dafb9f89f194402,8bcf4d3ceeb464cdb4bc51c40d1ecbc9ed963ad7a7646397ce16c21263846ad9,67fdac921eec21c54934147eb3cbdf8c60da52ae93bb1f76e32fdba984b549c6
+patch.10.patched_sha256  = eff7ff10f373278682e66b7eaef846613e3b52ee50e85cd06c23d6e2a393da66
+
+patch.11.name            = DnsProviderManagerImpl$5
+patch.11.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$5.class
+patch.11.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.11.original_sha256 = 49c3f9c3b47a8329e72cd115957f9ffcb0b8059cfe51afbd7d10fd49245e9d3b
+patch.11.previous_patched_sha256 = f2de5e215a42f62f03cb47cffacbc3487c9c7fa2ff80bf9886e892163daf5fc7,95bf107b0c1a6594cfbfd5f3c2cc40d63b4987c29c4909884f515b7cb3125b8a,0d51d0714f4ddf3cd2177792beb68f8906551099cab0ad4bc58ccce31a71778e,05cc88456b31ab0b1582beae75514665dd03fa61f4dcbdaaf22a354c00fab23f,50f0ab7179a33f2d759b19a5fccc9ccf883e9d377c727b5570f251270663167b,e7b7e6b7e2734be9b57f0d376ef9f9f0f91d4b66fae2fb5fb761820ee49f7665,e397bfe9dbcb4e12dea0a11d642152e6eeb1efb92cea4494bae0418bb7b63fc0,d8428454e58c9c155ca955f27e68204fe7bed77585218dd1c68c150f6569a2bf,9c00cbcdfdbde5a3da5eef175389f7d99decc49df8675c34fdb80ef705b87a13
+patch.11.patched_sha256  = ad78b8a656b7a87f0bdf1c72da26b4830615514819880938ddcfd460217231b1
+
+patch.12.name            = DnsProviderManagerImpl$6
+patch.12.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$6.class
+patch.12.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.12.original_sha256 = 98beb704c0aa6f564f1949884a38aedc75a55c5a6212054e889cb47cde4fbe5c
+patch.12.previous_patched_sha256 = 7979aef634d13a72847e8e0a29c1940e7023320412ba95f0c46894ed37bb69d6,817d71dbece61bdcd6b3966b76b705ec96ac944aa4750cf787259210a82b4bf4,08cbb46ca50653765c6dbb070755a2464fdff49016c5d6a8e1ffdf72a1ff14ed,f2f6ee8e7e7bf8e597d03a9a6d162ecf74493d0d9f7c689541ddec61e03a1724,194249dec0b3415f84ccaf6113fb6e8fe85bd727747039eb145d1cc5de6e306b,46e93898cdebb2c99f06fb21a360fdaa578c5108bf79bd52c0ccf77845c59e0f,6da147eca8a3c4f79e37ecca6f2e01513b237ff784cbed58928fb63ae2e05d76,e67289c1b5ef7b6e91efacea56414a43fc23776d7f81ef002591ca3c27ab0b9a,6abe65080fccf86d3f73212aeb0e873910eaa7b1adba9967e2c93dea9dc6b59a
+patch.12.patched_sha256  = 68afe15b6a4a45462baa66f598c7ea6ab67032ddd38fcb69ad662a089e17cb0a
+
+patch.13.name            = DnsProviderManagerImpl$7
+patch.13.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$7.class
+patch.13.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.13.original_sha256 = b81cdce3ab6a00c452743be23adce80198269ad6317bd1681b940ef6ad94ec14
+patch.13.previous_patched_sha256 = cdfaa4f736c03ff822e0780764c2b33d189880762a5380f7d19883c3947ec10f,3aa75437c23c9094fa1c96bb5641174956672497fdf4253936ee2b27d947c108,42d180d4191daf9877b556de6ecaceac71f1bce3d5d9da55b63141c9d0aa798b,54460496b48ab39254cc9500e783012df2828e1cec2207edd031cbcd10ef985d,acded1effa2eefc9d4060d4a9ebdee9f0107ae52d81961782661818e7b994ade,83c5fb7629436d4a1bb58d6eb50647a0c702da7be9e6e4cf92f1df15e2345048,f68b839704140b459b286fb795aaf7e3727fae12a9949ebbcfcd3537751f37ce,89a4ca04adadba98c5b78fe3e041b1e8dba6b53d686f29237322286739e3c519,b4bc78eb8cb9fbe4e7d6ecd96b528612e444d36ce7d9bf5499ac79fad79af1a1
+patch.13.patched_sha256  = 715628b8966546c7c7c9e6984e37e77b945f9b7a54c9793bc1369bbd1b1a62ec
+
+patch.14.name            = DnsProviderManagerImpl$NicLifecycleSubscriber
+patch.14.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$NicLifecycleSubscriber.class
+patch.14.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.14.original_sha256 = 728afaa941625017ca52025cdd05be1c8741b3e22ec5935b2b07a189e79b6644
+patch.14.previous_patched_sha256 = 6aa763677218bbeafeaaa51209f6e89ef2474e180c14368aecbe8a5b4113cf82,4738df7d0c856365b6af28a4999b743a3a4d3e12e2510da7cc8374a7451f53fd,28969712db95acb3b5275fd0f8d06aa1249d7a5cb8c5b581573ec4fd68a5c4ca,65cf936fee9936d441a5fa0108fbd2189d2cfbd28c9a0d2b39082bc5192f78c1,2b83d6e54bda19bc26208366cea76a12ae95033c56f9613ff16d3d4078d71505,069d6287210a0f2219b724592bc95b93c8706de8d500f20ec72529ec6dcbf4e9,234f0c4397db1a52bbc5138bde4a2fba82991d9d574714e14e2c5a535ef1598c,98ed0169e528ce2876781450cda7bd449326f3c962b5c8df58bb95bd237e3b63,cc37d603e3ba13a2b38888aa05867dbff7776f657777d4436dcab083e98cac3a
+patch.14.patched_sha256  = 99f74b89b95ad17c4a6a11ed5162f0fdc5eef988ad9100202760a452b525b00f
+
+patch.15.name            = DnsProviderManagerImpl$VmLifecycleSubscriber
+patch.15.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$VmLifecycleSubscriber.class
+patch.15.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.15.original_sha256 = e5a052d5a9364872289def09615391e36b761ca83591c71b5e6ebb0f6e601247
+patch.15.previous_patched_sha256 = 755334b8d397785acc8e71b278486eba513d580866fe56ff649c28e7b7a0940c,9cf45fbaa5161d9c1543f14e0e35c32f71137b5f18fd75c67b64ccab6da6587b,d4e20ab416d0c88350729202c74c1c33a6ca5da9507aa544399829588ea163f8,e9630035140aebf001faa5e38ca664db496631965fdb6ff789c19b4364c1d6b1,efa05616e8ed703327ab77b5c1d286745285d1b598bca9af5ca753534ef0ce36,a0feef1d7e3466c2fa4886af34b40e33dbb60aaaf214b1d32b2b6f76e3eaf061,60c582b959ac99e20f1829a1bd302d6cf196f3c836d611993824baebf29f988b,2ff0a93298e3b5236a670d78a8880b068bc88a54e9b0f36c2bd4f38358404380,aa386089a217cfd19b3e7aae9da2a7dab155cabbe0cf25e30779a866f6a7a15d
+patch.15.patched_sha256  = 18be095c2cef62687c244d9ac1a1d7b385c939ee393712393d070a7abeaf9a84
+
+patch.16.name            = DnsProviderManagerImpl$VmRenameActionSubscriber
+patch.16.entry           = org/apache/cloudstack/dns/DnsProviderManagerImpl$VmRenameActionSubscriber.class
+patch.16.source          = src/org/apache/cloudstack/dns/DnsProviderManagerImpl.java
+patch.16.original_sha256 = c8e67be05df0a1394d2574ad285d453972ccc1486721c5a42ac8b0d2ead5de9d
+patch.16.previous_patched_sha256 = 215a287ca23e0a54f4c01925e9332527f733692a15e3efb81f46e3a50a697fe7,981c4276c6bf0537f48c69fb96d1ba4880e739fc179f38a1ad4e1dd11cbb982b,b3b60cfbc001212b44bcd22645c2567ab4079c458608572a2e2b6048c4af8388,8a4d631c0901f75ceb81bdaa1565a6f5acf3df99b46478ec7d38e1fa5bf30212,d5fa543397fe93d8922925cca83c83eeafd0ad1db80e8cde39181c82ad337996,ac046b1f9a0d9466f0894c76a016f5e1f18ad7f8547298dacb677c5b198acbc9,7d763e86eed35328797c0c801cf1bc984976a77eb312a420ac9bb23032d6a878,f736358f06ca48caf9a7d740d532fcca24077d57065e0a17a922a2ed6774f41f,eba52a45d21e70ecd757186b7fd427ce26186683f42b15a0ae2237a027641a22
+patch.16.patched_sha256  = bf9de2f77ae0cd256391e536d7922d13e4f95a3bf98994e1d735ef42e6d4446e

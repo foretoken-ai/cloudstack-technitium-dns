@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    name: Fast suites (no CloudStack classpath)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --quiet pytest
+      - name: Ownership primitives (S1)
+        run: bash technitium-plugin/test/run.sh
+      - name: Provider vs fake CloudStack
+        run: bash technitium-plugin/test/run-provider-fake.sh
+      - name: Provisioning modes
+        run: bash technitium-plugin/test/run-provisioning-tests.sh
+      - name: Plugin installer
+        run: bash technitium-plugin/test/test-install-plugin.sh
+      - name: Package installer gates
+        run: bash cloudstack-patches/install/test-installer.sh
+      - name: Hardening invariants
+        run: bash test-hardening.sh
+      - name: Operator tools
+        run: cd tools && python -m pytest -q -p no:cacheprovider
+
+  full:
+    name: Full build against Apache CloudStack 4.23.0.0
+    runs-on: ubuntu-24.04
+    needs: fast
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+      - name: Cache CloudStack 4.23.0.0 packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/cloudstack-debs
+          key: cloudstack-debs-4.23.0.0-v1
+      - name: Fetch and verify CloudStack jars
+        run: |
+          export CLOUDSTACK_CACHE="$HOME/.cache/cloudstack-debs"
+          bash scripts/fetch-cloudstack-jars.sh
+      - name: Package patches (build + tests)
+        run: |
+          export CLOUDSTACK_TARGET_CP="$(cat .cloudstack/classpath)"
+          bash cloudstack-patches/build.sh
+      - name: Compiled patch classes match the pinned manifest hashes
+        run: |
+          python3 tools/reconcile-package-manifest.py \
+            --manifest cloudstack-patches/install/patch-manifest.txt \
+            --build-dir cloudstack-patches/build/classes
+      - name: Plugin build
+        run: |
+          export CLOUDSTACK_TARGET_CP="$PWD/cloudstack-patches/build/classes:$(cat .cloudstack/classpath)"
+          bash technitium-plugin/build.sh plugin
+      - name: Manager release tests (real 4.23.0.0 classes)
+        run: |
+          export CLOUDSTACK_TARGET_CP="$PWD/cloudstack-patches/build/classes:$(cat .cloudstack/classpath)"
+          bash technitium-plugin/test/run-manager-release.sh
+      - name: Release bundle
+        run: |
+          export CLOUDSTACK_TARGET_CP="$PWD/cloudstack-patches/build/classes:$(cat .cloudstack/classpath)"
+          bash build-dist.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cloudstack-dns-technitium-bundle
+          path: dist/*.tar.gz
+          if-no-files-found: error

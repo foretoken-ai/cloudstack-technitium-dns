@@ -1,0 +1,58 @@
+name: Bug report
+description: Something in the provider, the package patches or the installer behaves incorrectly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not paste credentials, API tokens, internal hostnames or IP addresses**;
+        replace them with placeholders. Security problems go through private reporting (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Provider version
+      placeholder: 0.2.0-rc.1
+    validations:
+      required: true
+  - type: input
+    id: cloudstack
+    attributes:
+      label: CloudStack version and OS
+      placeholder: 4.23.0.0 on Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: technitium
+    attributes:
+      label: Technitium DNS Server version
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Provisioning mode
+      options: [import-only, primary, catalog]
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network type
+      options: [Shared, Isolated, VPC tier]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: API calls (with placeholders) or UI steps, in order.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: Redact hostnames, addresses and any credential before pasting.
+      render: text

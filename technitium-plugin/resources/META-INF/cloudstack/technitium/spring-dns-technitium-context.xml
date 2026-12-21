@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-License-Identifier: Apache-2.0
+  Copyright 2026 Rob Osterman, Foretoken AI (https://foretoken.ai)
+  Part of cloudstack-technitium-dns: https://github.com/foretoken-ai/cloudstack-technitium-dns
+-->
+<!--
+  Spring wiring for the Technitium DNS provider plugin.
+
+  The bean id and class are what the DnsProvider registry discovers; if either changes,
+  listDnsProviders stops reporting Technitium and nothing else complains.
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+                           http://www.springframework.org/schema/beans/spring-beans-3.0.xsd">
+
+    <bean id="technitiumProvider"
+          class="org.apache.cloudstack.dns.technitium.TechnitiumProvider" />
+
+
+    <!-- Ownership lifecycle manager. Holds the DAOs; the provider above deliberately holds none.
+         Registers status, reconciliation, repair, rotation and safe-release commands. -->
+    <bean id="technitiumOwnershipManager"
+          class="org.apache.cloudstack.dns.technitium.TechnitiumOwnershipManager" />
+
+</beans>

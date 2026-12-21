@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a capability or a new supported version
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation in your environment, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+  - type: input
+    id: versions
+    attributes:
+      label: CloudStack / Technitium versions you need this on
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
